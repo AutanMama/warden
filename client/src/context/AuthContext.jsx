@@ -1,18 +1,15 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import api from "../api/client";
+import { AuthContext } from "./authContextValue";
 
-const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // Only wait on the server when there's a saved session to check.
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem("warden_token")));
 
   useEffect(() => {
-    const token = localStorage.getItem("warden_token");
-    if (!token) {
-      setLoading(false);
-      return;
-    }
+    if (!localStorage.getItem("warden_token")) return;
     api
       .get("/auth/me")
       .then((res) => setUser(res.data.user))
@@ -37,10 +34,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
-  return ctx;
 }

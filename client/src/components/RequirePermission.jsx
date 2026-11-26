@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { can } from "../lib/permissions";
 
 export default function RequirePermission({ permission, children }) {

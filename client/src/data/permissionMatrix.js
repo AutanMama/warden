@@ -1,7 +1,4 @@
-// Requests and audit events now come from the real API (see api/requests.js).
-// This file only keeps the static permission matrix — a display of the same
-// role -> permission map the server enforces, not data fetched from anywhere.
-
+// The same role -> permission map the server enforces, shown on the permissions page.
 export const permissionMatrix = [
   { permission: "View Requests", admin: true, manager: true, staff: true },
   { permission: "Create Request", admin: true, manager: true, staff: true },
