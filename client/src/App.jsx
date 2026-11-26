@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { LoaderCircle } from "lucide-react";
-import AppShell from "./components/AppShell";
+import AppShell from "./components/layout/AppShell";
 import ScrollToTop from "./components/ScrollToTop";
 import ProtectedRoute from "./components/ProtectedRoute";
 import RequirePermission from "./components/RequirePermission";
@@ -23,7 +23,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 function PageFallback() {
   return (
     <div className="min-h-[40vh] flex items-center justify-center">
-      <LoaderCircle size={20} className="animate-spin text-slate-300" />
+      <LoaderCircle size={20} className="animate-spin text-muted" />
     </div>
   );
 }
