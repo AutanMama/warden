@@ -1,0 +1,103 @@
+@import 'tailwindcss';
+
+/* Brand tokens. Components use these names only; see BRAND.md. */
+@theme {
+  --color-board: #eceee8;
+  --color-bond: #fbfaf6;
+  --color-sunk: #e3e6df;
+  --color-line: #d6dbd3;
+  --color-ink: #171c19;
+  --color-muted: #585f59;
+
+  --color-green: #1c4635;
+  --color-green-hover: #153729;
+  --color-green-deep: #10291f;
+  --color-green-muted: #a9c4b6;
+  --color-brass: #7d6224;
+  --color-brass-light: #d9be7a;
+
+  --color-approved: #1b6b40;
+  --color-approved-soft: #e3f0e7;
+  --color-rejected: #b02a22;
+  --color-rejected-soft: #f8e5e2;
+  --color-pending: #8a5a00;
+  --color-pending-soft: #f6ecd7;
+
+  --font-serif: 'Source Serif 4 Variable', ui-serif, Georgia, serif;
+  --font-sans: 'Public Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Courier Prime', ui-monospace, monospace;
+
+  --shadow-sheet: 0 1px 0 rgb(23 28 25 / 0.05), 0 12px 28px -20px rgb(23 28 25 / 0.45);
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-board font-sans text-ink antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+/* In the base layer so a component can still opt out with outline-none. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-green);
+    outline-offset: 2px;
+  }
+}
+
+/* Small caps label used for form numbers and section headings. In the
+   components layer so text-* utilities can still adjust it. */
+@layer components {
+  .label {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+}
+
+/* A rubber stamp lands: oversized, then pressed flat. */
+@keyframes thump {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--tilt, -8deg)) scale(1.7);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(var(--tilt, -8deg)) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(var(--tilt, -8deg)) scale(1);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.animate-thump {
+  animation: thump 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.animate-rise {
+  animation: rise 0.25s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-thump,
+  .animate-rise {
+    animation: none;
+  }
+}
