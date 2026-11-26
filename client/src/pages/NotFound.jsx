@@ -1,22 +1,17 @@
-import { Link } from "react-router-dom";
-import { FileQuestion } from "lucide-react";
+import { Link } from 'react-router-dom'
+import Stamp, { StampFilter } from '../components/brand/Stamp'
+import Button from '../components/ui/Button'
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--color-bg)] text-center px-6">
-      <div className="w-11 h-11 rounded-[8px] bg-slate-100 flex items-center justify-center mb-4">
-        <FileQuestion size={20} className="text-slate-400" />
-      </div>
-      <h1 className="text-lg font-semibold text-slate-900 mb-1">Page not found</h1>
-      <p className="text-sm text-slate-500 max-w-sm mb-6">
-        The page you're looking for doesn't exist or may have moved.
-      </p>
-      <Link
-        to="/overview"
-        className="text-sm font-medium text-white bg-[var(--color-navy)] hover:bg-[var(--color-midnight)] px-4 py-2 rounded-[6px]"
-      >
-        Back to Overview
-      </Link>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-board px-6 text-center">
+      <StampFilter />
+      <Stamp status="missing" sub="Page not found" animate />
+      <h1 className="mt-10 font-serif text-3xl font-semibold">There’s no such file</h1>
+      <p className="mt-2 max-w-sm text-muted">The page you’re looking for doesn’t exist or may have moved.</p>
+      <Button as={Link} to="/overview" className="mt-8">
+        Back to the docket
+      </Button>
     </div>
-  );
+  )
 }

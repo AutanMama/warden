@@ -1,138 +1,114 @@
-import { useEffect, useState } from "react";
-import Card from "../components/Card";
-import PageHeader from "../components/PageHeader";
-import StatusBadge from "../components/StatusBadge";
-import { TableSkeleton } from "../components/Skeleton";
-import { roleStyle } from "../lib/roleStyles";
-import { useAuth } from "../context/AuthContext";
-import { can } from "../lib/permissions";
-import { listUsers, updateUserRole, updateUserStatus } from "../api/requests";
+import { useEffect, useState } from 'react'
+import PageHeader from '../components/ui/PageHeader'
+import Sheet from '../components/ui/Sheet'
+import { RegisterSkeleton } from '../components/ui/Skeleton'
+import { StatusMark } from '../components/brand/Stamp'
+import { useAuth } from '../context/useAuth'
+import { can } from '../lib/permissions'
+import { apiMessage, ROLE_LABEL, ROLE_TITLE } from '../lib/format'
+import { listUsers, updateUserRole, updateUserStatus } from '../api/requests'
 
-const ROLES = ["ADMIN", "MANAGER", "STAFF"];
+const ROLES = ['ADMIN', 'MANAGER', 'STAFF']
+
+function RoleControl({ user, editable, saving, onChange }) {
+  if (!editable) return <span className="text-sm">{ROLE_LABEL[user.role]}</span>
+  return (
+    <select
+      value={user.role}
+      disabled={saving}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={`Role for ${user.name}`}
+      className="h-9 cursor-pointer rounded-[4px] border border-line bg-bond px-2 text-sm hover:border-ink/30 focus:border-green focus:outline-none disabled:opacity-60"
+    >
+      {ROLES.map((r) => (
+        <option key={r} value={r}>
+          {ROLE_LABEL[r]}
+        </option>
+      ))}
+    </select>
+  )
+}
 
 export default function Users() {
-  const { user: me } = useAuth();
-  const canManageRoles = can(me?.role, "manage_roles");
-  const canManageUsers = can(me?.role, "manage_users");
-
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [savingId, setSavingId] = useState(null);
-  const [rowError, setRowError] = useState({ id: null, message: "" });
+  const { user: me } = useAuth()
+  const canManageRoles = can(me?.role, 'manage_roles')
+  const canManageUsers = can(me?.role, 'manage_users')
+  const [users, setUsers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [savingId, setSavingId] = useState(null)
+  const [rowError, setRowError] = useState({ id: null, message: '' })
 
   useEffect(() => {
     listUsers()
       .then(setUsers)
-      .catch(() => setError("Couldn't load users."))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(() => setError('Couldn’t load the staff roll.'))
+      .finally(() => setLoading(false))
+  }, [])
 
-  async function handleRoleChange(userId, role) {
-    setSavingId(userId);
-    setRowError({ id: null, message: "" });
+  async function save(userId, change, fallback) {
+    setSavingId(userId)
+    setRowError({ id: null, message: '' })
     try {
-      const updated = await updateUserRole(userId, role);
-      setUsers((rows) => rows.map((r) => (r.id === userId ? updated : r)));
+      const updated = await change()
+      setUsers((rows) => rows.map((r) => (r.id === userId ? updated : r)))
     } catch (err) {
-      setRowError({ id: userId, message: err.response?.data?.message || "Couldn't update role." });
+      setRowError({ id: userId, message: apiMessage(err, fallback) })
     } finally {
-      setSavingId(null);
-    }
-  }
-
-  async function handleStatusToggle(userId, nextActive) {
-    setSavingId(userId);
-    setRowError({ id: null, message: "" });
-    try {
-      const updated = await updateUserStatus(userId, nextActive);
-      setUsers((rows) => rows.map((r) => (r.id === userId ? updated : r)));
-    } catch (err) {
-      setRowError({ id: userId, message: err.response?.data?.message || "Couldn't update status." });
-    } finally {
-      setSavingId(null);
+      setSavingId(null)
     }
   }
 
   return (
     <div>
-      <PageHeader title="Users" subtitle="People with access to this platform." />
+      <PageHeader section="§5 · Staff roll" title="Staff roll" subtitle="Everyone with access to the registry. Changes to roles and accounts go into the ledger." />
 
-      <Card className="overflow-hidden">
+      <Sheet>
         {loading ? (
-          <TableSkeleton rows={3} />
+          <RegisterSkeleton rows={3} />
         ) : error ? (
-          <p className="px-4 py-10 text-center text-sm text-[var(--color-danger)]">{error}</p>
+          <p className="px-5 py-12 text-center text-rejected">{error}</p>
         ) : (
-          <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-100">
-                <th className="px-4 py-2.5 font-semibold">Name</th>
-                <th className="px-4 py-2.5 font-semibold">Email</th>
-                <th className="px-4 py-2.5 font-semibold">Role</th>
-                <th className="px-4 py-2.5 font-semibold">Status</th>
-                <th className="px-4 py-2.5 font-semibold"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => {
-                const isSelf = u.id === me?.id;
-                const roleEditable = canManageRoles && !isSelf;
-                const statusEditable = canManageUsers && !isSelf;
-                const saving = savingId === u.id;
-                return (
-                  <tr key={u.email} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
-                    <td className="px-4 py-2.5 text-slate-900 font-medium">
-                      {u.name}
-                      {isSelf && <span className="text-xs text-slate-400 font-normal ml-1.5">(you)</span>}
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-600">{u.email}</td>
-                    <td className="px-4 py-2.5">
-                      {roleEditable ? (
-                        <select
-                          value={u.role}
-                          disabled={saving}
-                          onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                          className={`text-xs font-medium rounded-[4px] border-0 pl-2 pr-6 py-0.5 focus:outline-none focus:ring-1 focus:ring-slate-400 disabled:opacity-60 ${roleStyle(u.role).badge}`}
-                        >
-                          {ROLES.map((r) => (
-                            <option key={r} value={r}>
-                              {roleStyle(r).label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span className={`px-2 py-0.5 rounded-[4px] text-xs font-medium ${roleStyle(u.role).badge}`}>
-                          {roleStyle(u.role).label}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <StatusBadge status={u.isActive ? "approved" : "rejected"} label={u.isActive ? "Active" : "Disabled"} />
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      {statusEditable && (
-                        <button
-                          onClick={() => handleStatusToggle(u.id, !u.isActive)}
-                          disabled={saving}
-                          className="text-xs font-medium text-slate-500 hover:text-slate-900 disabled:opacity-60"
-                        >
-                          {u.isActive ? "Disable" : "Enable"}
-                        </button>
-                      )}
-                      {rowError.id === u.id && (
-                        <p className="text-xs text-[var(--color-danger)] mt-0.5">{rowError.message}</p>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          </div>
+          <ul className="divide-y divide-line">
+            {users.map((u, i) => {
+              const isSelf = u.id === me?.id
+              const saving = savingId === u.id
+              return (
+                <li key={u.email} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+                  <span className="hidden font-mono text-xs text-muted sm:block">{String(i + 1).padStart(3, '0')}</span>
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-green font-serif font-bold text-green">{u.name[0]}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">
+                      {u.name} {isSelf && <span className="font-normal text-muted">(you)</span>}
+                    </p>
+                    <p className="truncate text-sm text-muted">
+                      {ROLE_TITLE[u.role]} · {u.email}
+                    </p>
+                    {rowError.id === u.id && <p className="mt-1 text-sm text-rejected">{rowError.message}</p>}
+                  </div>
+                  <RoleControl
+                    user={u}
+                    editable={canManageRoles && !isSelf}
+                    saving={saving}
+                    onChange={(role) => save(u.id, () => updateUserRole(u.id, role), 'Couldn’t update role.')}
+                  />
+                  <StatusMark status={u.isActive ? 'approved' : 'rejected'} label={u.isActive ? 'Active' : 'Disabled'} />
+                  {canManageUsers && !isSelf && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => save(u.id, () => updateUserStatus(u.id, !u.isActive), 'Couldn’t update status.')}
+                      className="text-sm font-semibold text-muted underline-offset-4 hover:text-ink hover:underline disabled:opacity-60"
+                    >
+                      {u.isActive ? 'Disable' : 'Enable'}
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         )}
-      </Card>
+      </Sheet>
     </div>
-  );
+  )
 }
