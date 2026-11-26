@@ -4,8 +4,9 @@ A back-office platform demonstrating role-based access control and maker/checker
 approval workflows — the same class of problem behind regulated financial and
 enterprise systems, built here as a fully public, portfolio-owned project.
 
-See the full project brief and milestone tracker at
-`~/Desktop/Portfolio-Projects-Documentation.md`.
+**Live demo:** https://warden-navy.vercel.app (sign in instantly as Registrar, Checking officer or Filing officer)
+
+The client is designed as an official registry: every request is a numbered document with maker and checker signature lines and a rubber-stamp decision, and the audit log is a bound ledger. Design decisions are in [client/BRAND.md](client/BRAND.md).
 
 ## Structure
 
@@ -63,5 +64,5 @@ The Vite dev server proxies `/api` to `http://localhost:4000`.
 - Admin UI for role management — inline role selector on the Users page, backed by `PATCH /api/users/:id/role`, audited, and blocked from self-modification (can't demote/promote yourself).
 - Disable/enable user accounts — `PATCH /api/users/:id/status`, blocked at login (423) and kicked out immediately if already signed in, audited, self-disable blocked.
 
-**Not done yet:**
-- Not deployed anywhere yet — local only.
+**Deployment:**
+- Client on Vercel, API on Render, PostgreSQL on Neon.
