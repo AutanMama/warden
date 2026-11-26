@@ -1,59 +1,55 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, Check, X, CircleAlert, History as HistoryIcon } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
-import Card from "../components/Card";
-import StatusBadge from "../components/StatusBadge";
-import { DetailSkeleton } from "../components/Skeleton";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, Check, Lock, X } from "lucide-react";
+import Seal from "../components/brand/Seal";
+import Stamp from "../components/brand/Stamp";
+import Button from "../components/ui/Button";
+import Notice from "../components/ui/Notice";
+import { DocumentSkeleton } from "../components/ui/Skeleton";
+import { useAuth } from "../context/useAuth";
 import { can } from "../lib/permissions";
-import { getRequest, getRequestHistory, approveRequest, rejectRequest } from "../api/requests";
+import {
+  apiMessage,
+  formatDateTime,
+  formatDay,
+  refNo,
+  ROLE_LABEL,
+} from "../lib/format";
+import {
+  approveRequest,
+  getRequest,
+  getRequestHistory,
+  rejectRequest,
+} from "../api/requests";
 
-function formatTime(iso) {
-  return new Date(iso).toLocaleString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+function Particular({ n, label, children }) {
+  return (
+    <div className="grid grid-cols-[28px_120px_1fr] items-baseline gap-2 border-b border-dashed border-line py-3 sm:grid-cols-[32px_160px_1fr]">
+      <span className="font-mono text-sm text-brass">{n}.</span>
+      <span className="label text-muted">{label}</span>
+      <span className="text-[15px] break-words">{children}</span>
+    </div>
+  );
 }
 
-const STEPS = ["Created", "Submitted", "Pending Approval", "Approved"];
-
-function Workflow({ status }) {
-  const stepIndex = status === "approved" ? 3 : status === "rejected" ? 2 : 2;
+function SignatureLine({ heading, person, date, pendingText }) {
   return (
-    <div className="space-y-0">
-      {STEPS.map((step, i) => {
-        const isRejectedStop = status === "rejected" && step === "Approved";
-        const done = i < stepIndex || (i === stepIndex && status === "approved");
-        const current = i === stepIndex && status === "pending";
-        return (
-          <div key={step} className="flex gap-3">
-            <div className="flex flex-col items-center">
-              <div
-                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center text-[9px] ${
-                  isRejectedStop
-                    ? "border-slate-300 text-slate-300"
-                    : done
-                    ? "bg-[var(--color-navy)] border-[var(--color-navy)] text-white"
-                    : current
-                    ? "border-[var(--color-warning)] text-[var(--color-warning)]"
-                    : "border-slate-300 text-slate-300"
-                }`}
-              >
-                {done ? "✓" : current ? "●" : "○"}
-              </div>
-              {i < STEPS.length - 1 && <div className="w-px h-6 bg-slate-200" />}
-            </div>
-            <p className={`text-sm pb-6 ${done || current ? "text-slate-900 font-medium" : "text-slate-400"}`}>
-              {step}
-            </p>
-          </div>
-        );
-      })}
-      {status === "rejected" && (
-        <p className="text-sm text-[var(--color-danger)] font-medium -mt-4">Rejected</p>
-      )}
+    <div>
+      <p className="label text-muted">{heading}</p>
+      <div className="mt-3 flex h-12 items-end border-b-2 border-ink/70 pb-1">
+        {person ? (
+          <span className="font-serif text-2xl text-green italic">
+            {person.name}
+          </span>
+        ) : (
+          <span className="font-serif text-muted italic">{pendingText}</span>
+        )}
+      </div>
+      <p className="mt-1.5 text-xs text-muted">
+        {person
+          ? `${ROLE_LABEL[person.role] || person.role} · ${formatDateTime(date)}`
+          : "Not yet signed"}
+      </p>
     </div>
   );
 }
@@ -66,7 +62,8 @@ export default function RequestDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
-  const [deciding, setDeciding] = useState(false);
+  const [deciding, setDeciding] = useState(null);
+  const [justDecided, setJustDecided] = useState(false);
 
   useEffect(() => {
     Promise.all([getRequest(id), getRequestHistory(id)])
@@ -74,157 +71,197 @@ export default function RequestDetail() {
         setRequest(req);
         setHistory(hist);
       })
-      .catch((err) => setError(err.response?.data?.message || "Couldn't load this request."))
+      .catch((err) => setError(apiMessage(err, "Couldn’t load this request.")))
       .finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) {
-    return <DetailSkeleton />;
-  }
+  if (loading) return <DocumentSkeleton />;
 
   if (error || !request) {
     return (
-      <div className="text-sm text-slate-500">
-        {error || "Request not found."}{" "}
-        <Link to="/requests" className="text-[var(--color-navy)] hover:underline">Back to requests</Link>
+      <div className="mx-auto max-w-3xl py-16 text-center">
+        <Stamp status="missing" />
+        <p className="mt-6 text-muted">{error || "Request not found."}</p>
+        <Link
+          to="/requests"
+          className="mt-4 inline-block font-semibold text-green hover:underline"
+        >
+          Back to the register
+        </Link>
       </div>
     );
   }
 
   const isMaker = user?.email === request.maker.email;
-  const canApprove = can(user?.role, "approve_request");
   const blockedReason = isMaker
-    ? "You cannot approve a request you submitted."
-    : !canApprove
-    ? "You do not have permission to approve requests."
-    : null;
+    ? "You filed this request, so you can’t be its checker. Another officer must decide it."
+    : !can(user?.role, "approve_request")
+      ? "Your role can file requests but not decide them."
+      : null;
 
   async function decide(action) {
-    setDeciding(true);
+    setDeciding(action);
     setActionError("");
     try {
-      const updated = action === "approve" ? await approveRequest(id) : await rejectRequest(id);
+      const updated =
+        action === "approve"
+          ? await approveRequest(id)
+          : await rejectRequest(id);
       setRequest(updated);
-      const hist = await getRequestHistory(id);
-      setHistory(hist);
+      setHistory(await getRequestHistory(id));
+      setJustDecided(true);
     } catch (err) {
-      setActionError(err.response?.data?.message || "That action failed.");
+      setActionError(apiMessage(err, "That action failed."));
     } finally {
-      setDeciding(false);
+      setDeciding(null);
     }
   }
 
+  const decided = request.status !== "pending";
+
   return (
-    <div className="max-w-3xl">
-      <Link to="/requests" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 mb-6">
-        <ArrowLeft size={14} /> Back to requests
+    <div className="mx-auto max-w-3xl">
+      <Link
+        to="/requests"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> Back to the register
       </Link>
 
-      <div className="flex items-start justify-between mb-8">
-        <div>
-          <p className="text-xs font-mono text-slate-500 mb-1">{request.id}</p>
-          <h1 className="text-2xl font-semibold text-slate-900">{request.title}</h1>
-          <p className="text-sm text-slate-500 mt-1">{request.amount}</p>
-        </div>
-        <StatusBadge status={request.status} />
-      </div>
-
-      <div className="grid grid-cols-3 gap-8">
-        <div className="col-span-1">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-4">Workflow</h2>
-          <Workflow status={request.status} />
-        </div>
-
-        <div className="col-span-2 space-y-6">
-          <Card padded>
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
-              Request Details
-            </h2>
-            <dl className="text-sm divide-y divide-slate-100">
-              {[
-                ["Item", request.item],
-                ["Amount", request.amount],
-                ["Department", request.department],
-                ["Reason", request.reason],
-              ].map(([label, value]) => (
-                <div key={label} className="flex py-2 first:pt-0 last:pb-0">
-                  <dt className="w-32 shrink-0 text-slate-500">{label}</dt>
-                  <dd className="text-slate-900">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </Card>
-
-          <Card padded>
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">Maker</h2>
-            <p className="text-sm text-slate-900 font-medium">{request.maker.name}</p>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {request.maker.role} ·{" "}
-              {new Date(request.submittedAt).toLocaleString("en-GB", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </p>
-          </Card>
-
-          {request.status === "pending" && (
-            <Card padded>
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-4">
-                Checker Action
-              </h2>
-
-              {actionError && (
-                <p className="text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] rounded-[6px] px-3 py-2 mb-3">
-                  {actionError}
-                </p>
-              )}
-
-              {blockedReason ? (
-                <p className="flex items-center gap-2 text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-[6px] px-3 py-2.5">
-                  <CircleAlert size={15} className="text-slate-400 shrink-0" />
-                  {blockedReason}
-                </p>
-              ) : (
-                <div className="flex items-center justify-between gap-3">
-                  <button
-                    onClick={() => decide("reject")}
-                    disabled={deciding}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-[6px] border border-[var(--color-border)] text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    <X size={14} /> Reject
-                  </button>
-                  <button
-                    onClick={() => decide("approve")}
-                    disabled={deciding}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-[var(--color-navy)] text-sm font-medium text-white hover:bg-[var(--color-midnight)] disabled:opacity-60"
-                  >
-                    <Check size={14} /> Approve
-                  </button>
-                </div>
-              )}
-            </Card>
-          )}
-
-          <Card padded>
-            <div className="flex items-center gap-2 mb-4">
-              <HistoryIcon size={14} className="text-slate-400" />
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Audit History</h2>
+      <article className="relative overflow-hidden rounded-md border border-line bg-bond shadow-sheet">
+        <header className="flex items-start justify-between gap-4 border-b-2 border-ink px-6 pt-6 pb-5 sm:px-10 sm:pt-8">
+          <div className="flex items-center gap-4">
+            <Seal className="size-14 shrink-0 sm:size-16" />
+            <div>
+              <p className="label text-brass">
+                Warden registry · Request for approval
+              </p>
+              <p className="mt-1 font-mono text-lg">{refNo(request)}</p>
             </div>
-            <ul className="space-y-3">
-              {history.map((h, i) => (
-                <li key={i} className="flex items-center gap-3 text-sm">
-                  <span className="text-xs text-slate-400 font-mono w-28 shrink-0">{formatTime(h.time)}</span>
-                  <span className="text-slate-900 font-medium w-32 shrink-0 truncate">{h.actor}</span>
-                  <span className="text-slate-500">{h.label}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          </div>
+          <p className="hidden text-right text-xs text-muted sm:block">
+            Filed
+            <br />
+            <span className="font-mono text-sm text-ink">
+              {formatDay(request.submittedAt)}
+            </span>
+          </p>
+        </header>
+
+        <div className="relative px-6 py-8 sm:px-10">
+          <div className="mb-5 sm:absolute sm:top-8 sm:right-10 sm:mb-0">
+            <Stamp
+              status={request.status}
+              sub={
+                decided && request.decidedAt
+                  ? formatDay(request.decidedAt)
+                  : undefined
+              }
+              animate={justDecided}
+              tilt={-9}
+            />
+          </div>
+
+          <p className="label text-muted">Subject</p>
+          <h1 className="mt-1 font-serif sm:max-w-[60%] text-3xl leading-tight font-semibold sm:text-4xl">
+            {request.title}
+          </h1>
+
+          <div className="mt-8 border-t border-dashed border-line">
+            <Particular n="1" label="Item">
+              {request.item}
+            </Particular>
+            <Particular n="2" label="Amount">
+              <span className="font-mono text-base">{request.amount}</span>
+            </Particular>
+            <Particular n="3" label="Department">
+              {request.department}
+            </Particular>
+            <Particular n="4" label="Reason">
+              {request.reason}
+            </Particular>
+          </div>
+
+          <div className="mt-10 grid gap-8 sm:grid-cols-2">
+            <SignatureLine
+              heading="Maker"
+              person={request.maker}
+              date={request.submittedAt}
+            />
+            <SignatureLine
+              heading="Checker"
+              person={decided ? request.decidedBy : null}
+              date={request.decidedAt}
+              pendingText="Awaiting a checker"
+            />
+          </div>
         </div>
-      </div>
+
+        {!decided && (
+          <section
+            className="border-t-2 border-ink bg-board/60 px-6 py-6 sm:px-10"
+            aria-label="Checker’s decision"
+          >
+            <p className="label text-ink">For the checker</p>
+            {actionError && <Notice className="mt-3">{actionError}</Notice>}
+            {blockedReason ? (
+              <Notice tone="info" icon={Lock} className="mt-3">
+                {blockedReason}
+              </Notice>
+            ) : (
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-muted">
+                  Your decision is final and goes into the ledger with your
+                  name.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="reject"
+                    onClick={() => decide("reject")}
+                    loading={deciding === "reject"}
+                    disabled={Boolean(deciding)}
+                  >
+                    <X className="size-4" aria-hidden /> Reject
+                  </Button>
+                  <Button
+                    variant="approve"
+                    onClick={() => decide("approve")}
+                    loading={deciding === "approve"}
+                    disabled={Boolean(deciding)}
+                  >
+                    <Check className="size-4" aria-hidden /> Approve
+                  </Button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+      </article>
+
+      <section className="mt-8" aria-labelledby="minutes">
+        <h2 id="minutes" className="label mb-3 text-ink">
+          Minutes on this file
+        </h2>
+        <ol className="rounded-md border border-line bg-bond">
+          {history.map((h, i) => (
+            <li
+              key={i}
+              className="grid grid-cols-[36px_1fr] gap-3 border-b border-line px-5 py-3 last:border-0 sm:grid-cols-[36px_170px_1fr]"
+            >
+              <span className="font-mono text-xs text-muted">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <span className="font-mono text-xs text-muted sm:text-sm">
+                {formatDateTime(h.time)}
+              </span>
+              <span className="col-start-2 text-sm sm:col-start-auto">
+                <span className="font-semibold">{h.actor}</span>{" "}
+                {h.label.toLowerCase()}.
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
     </div>
   );
 }
