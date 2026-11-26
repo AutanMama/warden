@@ -1,99 +1,78 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
-import Card from "../components/Card";
-import PageHeader from "../components/PageHeader";
-import StatusBadge from "../components/StatusBadge";
-import { TableSkeleton } from "../components/Skeleton";
-import { can } from "../lib/permissions";
-import { listRequests } from "../api/requests";
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { FilePlus2 } from 'lucide-react'
+import Register from '../components/registry/Register'
+import PageHeader from '../components/ui/PageHeader'
+import Sheet from '../components/ui/Sheet'
+import Button from '../components/ui/Button'
+import { RegisterSkeleton } from '../components/ui/Skeleton'
+import { useAuth } from '../context/useAuth'
+import { can } from '../lib/permissions'
+import { listRequests } from '../api/requests'
+
+const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'pending', label: 'Pending' },
+  { id: 'approved', label: 'Approved' },
+  { id: 'rejected', label: 'Rejected' },
+]
 
 export default function Requests() {
-  const { user } = useAuth();
-  const isApprover = can(user?.role, "approve_request");
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { user } = useAuth()
+  const isApprover = can(user?.role, 'approve_request')
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [filter, setFilter] = useState('all')
 
   useEffect(() => {
     listRequests()
       .then(setRows)
-      .catch(() => setError("Couldn't load requests."))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(() => setError('Couldn’t load requests.'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const visible = filter === 'all' ? rows : rows.filter((r) => r.status === filter)
 
   return (
     <div>
       <PageHeader
-        title={isApprover ? "Requests" : "My Requests"}
-        subtitle={isApprover ? "All requests submitted across the organization." : "Requests you've submitted."}
+        section="§2 · Register of requests"
+        title={isApprover ? 'Requests' : 'Your requests'}
+        subtitle={isApprover ? 'Every filing across the organisation, newest first.' : 'Everything you have filed, newest first.'}
         action={
-          <Link
-            to="/requests/new"
-            className="text-sm font-medium text-white bg-[var(--color-navy)] hover:bg-[var(--color-midnight)] px-3.5 py-2 rounded-[6px]"
-          >
-            New Request
-          </Link>
+          <Button as={Link} to="/requests/new">
+            <FilePlus2 className="size-4" aria-hidden /> File a request
+          </Button>
         }
       />
 
-      <Card className="overflow-hidden">
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+        {FILTERS.map((f) => {
+          const n = f.id === 'all' ? rows.length : rows.filter((r) => r.status === f.id).length
+          return (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={filter === f.id}
+              onClick={() => setFilter(f.id)}
+              className={`h-9 rounded-[4px] border px-3 text-sm font-medium transition-colors ${filter === f.id ? 'border-green bg-green text-bond' : 'border-line bg-bond text-muted hover:border-ink/30 hover:text-ink'}`}
+            >
+              {f.label} <span className="ml-1 font-mono text-xs opacity-75">{loading ? '' : n}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <Sheet>
         {loading ? (
-          <TableSkeleton />
+          <RegisterSkeleton />
         ) : error ? (
-          <p className="px-4 py-10 text-center text-sm text-[var(--color-danger)]">{error}</p>
-        ) : rows.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-slate-500">No requests yet.</p>
+          <p className="px-5 py-12 text-center text-rejected">{error}</p>
         ) : (
-          <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-100">
-                <th className="px-4 py-2.5 font-semibold">Request</th>
-                <th className="px-4 py-2.5 font-semibold">Department</th>
-                {isApprover && <th className="px-4 py-2.5 font-semibold">Maker</th>}
-                <th className="px-4 py-2.5 font-semibold">Status</th>
-                <th className="px-4 py-2.5 font-semibold">Submitted</th>
-                <th className="px-4 py-2.5 font-semibold"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="group border-b border-slate-100 last:border-0 hover:bg-slate-50">
-                  <td className="px-4 py-2.5">
-                    <Link to={`/requests/${r.id}`} className="text-slate-900 font-medium hover:text-[var(--color-navy)]">
-                      {r.title}
-                    </Link>
-                    <p className="text-xs text-slate-500 font-mono">{r.id.slice(0, 8)}</p>
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-600">{r.department}</td>
-                  {isApprover && <td className="px-4 py-2.5 text-slate-600">{r.maker.name}</td>}
-                  <td className="px-4 py-2.5">
-                    <StatusBadge status={r.status} />
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-500">
-                    {new Date(r.submittedAt).toLocaleString("en-GB", {
-                      day: "2-digit",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <Link
-                      to={`/requests/${r.id}`}
-                      className="text-xs font-medium text-[var(--color-navy)] opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      View request →
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
+          <Register rows={visible} columns={isApprover ? ['subject', 'department', 'maker', 'filed', 'status'] : ['subject', 'department', 'filed', 'status']} emptyLabel="No filings under this heading." />
         )}
-      </Card>
+      </Sheet>
     </div>
-  );
+  )
 }

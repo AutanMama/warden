@@ -1,213 +1,128 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { LoaderCircle, ShieldCheck, GitBranch, History, ArrowRight } from "lucide-react";
-import Logo from "../components/Logo";
-import { useAuth } from "../context/AuthContext";
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
+import Logo from '../components/layout/Logo'
+import Seal from '../components/brand/Seal'
+import Button from '../components/ui/Button'
+import Field from '../components/ui/Field'
+import Notice from '../components/ui/Notice'
+import { useAuth } from '../context/useAuth'
 
 const DEMO_ACCOUNTS = [
-  { role: "Admin", email: "admin@warden.dev", detail: "Full access — users, roles, audit log" },
-  { role: "Manager", email: "manager@warden.dev", detail: "Can approve requests and view the audit log" },
-  { role: "Staff", email: "staff@warden.dev", detail: "Can submit requests, nothing else" },
-];
-const DEMO_PASSWORD = "password123";
+  { role: 'Admin', title: 'Registrar', email: 'admin@warden.dev', detail: 'Full access: staff roll, permissions, audit ledger' },
+  { role: 'Manager', title: 'Checking officer', email: 'manager@warden.dev', detail: 'Approves or rejects filings, reads the ledger' },
+  { role: 'Staff', title: 'Filing officer', email: 'staff@warden.dev', detail: 'Files requests, nothing else' },
+]
+const DEMO_PASSWORD = 'password123'
 
-const FEATURES = [
-  {
-    icon: ShieldCheck,
-    title: "Server-enforced RBAC",
-    body: "Three roles, each with genuinely different access, checked on every request.",
-  },
-  {
-    icon: GitBranch,
-    title: "Maker/checker workflow",
-    body: "Nobody can approve a request they submitted themselves.",
-  },
-  {
-    icon: History,
-    title: "Full audit trail",
-    body: "Every approval, rejection, and role change is recorded and attributable.",
-  },
-];
+const RULES = [
+  { n: 'I', title: 'Permissions are enforced by the server.', body: 'Three roles with genuinely different access, checked on every request, not just hidden buttons.' },
+  { n: 'II', title: 'Nobody checks their own filing.', body: 'The maker of a request can never be its checker. The API refuses it.' },
+  { n: 'III', title: 'Everything goes in the ledger.', body: 'Every approval, rejection and role change is recorded with who, when and what changed.' },
+]
 
 export default function Login() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const { login } = useAuth()
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
   async function doLogin(loginEmail, loginPassword) {
-    setError("");
-    setLoading(true);
+    setError('')
+    setLoading(true)
     try {
-      await login(loginEmail, loginPassword);
-      navigate("/overview");
+      await login(loginEmail, loginPassword)
+      navigate('/overview')
     } catch (err) {
-      const message = err.response
-        ? err.response.data?.message || "Invalid email or password."
-        : "Can't reach the server right now — please try again in a moment.";
-      setError(message);
+      setError(err.response ? err.response.data?.message || 'Invalid email or password.' : 'Can’t reach the server right now. Please try again in a moment.')
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
   }
 
-  function handleSubmit(e) {
-    e.preventDefault();
-    doLogin(email, password);
-  }
-
   function handleDemoLogin(demoEmail) {
-    setEmail(demoEmail);
-    setPassword(DEMO_PASSWORD);
-    doLogin(demoEmail, DEMO_PASSWORD);
+    setEmail(demoEmail)
+    setPassword(DEMO_PASSWORD)
+    doLogin(demoEmail, DEMO_PASSWORD)
   }
 
   return (
-    <div className="min-h-screen flex bg-[var(--color-bg)]">
-      {/* Context panel — explains what this is to a stranger landing here cold */}
-      <div
-        className="hidden lg:flex lg:w-[46%] relative overflow-hidden bg-[var(--color-navy)] text-white flex-col justify-between p-14"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)",
-          backgroundSize: "36px 36px",
-        }}
-      >
-        <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-white/5 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-0 w-96 h-96 rounded-full bg-white/[0.03] blur-3xl pointer-events-none" />
-
-        <div className="relative z-10">
-          <Logo withWordmark dark />
-          <span className="mt-8 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--color-success)]/15 border border-[var(--color-success)]/30 text-[13px] font-medium text-emerald-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-success)]" />
-            System Operational
-          </span>
-        </div>
-
-        <div className="relative z-10">
-          <h1 className="text-[2.5rem] leading-[1.1] font-bold tracking-tight mb-4">
-            Real approvals.
-            <br />
-            Real permissions.
-            <br />
-            <span className="text-white/50">No hidden shortcuts.</span>
-          </h1>
-          <p className="text-[15px] text-white/60 leading-relaxed mb-10 max-w-md">
-            This is a live demo. Every restriction below is enforced by the API itself — try to
-            break it.
-          </p>
-
-          <div className="space-y-6">
-            {FEATURES.map(({ icon: Icon, title, body }) => (
-              <div key={title} className="flex gap-4">
-                <div className="w-9 h-9 rounded-[8px] bg-white/10 border border-white/10 flex items-center justify-center shrink-0">
-                  <Icon size={16} className="text-white" />
-                </div>
-                <div>
-                  <p className="text-[15px] font-semibold text-white">{title}</p>
-                  <p className="text-sm text-white/55 leading-relaxed mt-0.5">{body}</p>
-                </div>
-              </div>
+    <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+      <aside className="relative hidden overflow-hidden bg-green p-12 text-bond lg:flex lg:flex-col lg:justify-between">
+        <Seal className="pointer-events-none absolute -right-28 -bottom-28 size-[30rem] opacity-[0.07]" tone="light" />
+        <Logo dark />
+        <div className="relative">
+          <p className="label text-brass-light">Live demonstration</p>
+          <h1 className="mt-4 max-w-md font-serif text-5xl leading-[1.08] font-semibold">Every decision, on the record.</h1>
+          <p className="mt-5 max-w-md text-green-muted">This is a working approvals platform. Every rule below is enforced by the API itself, so go ahead and try to break it.</p>
+          <ol className="mt-10 space-y-5 border-t border-white/15 pt-8">
+            {RULES.map((r) => (
+              <li key={r.n} className="grid grid-cols-[40px_1fr] gap-3">
+                <span className="font-serif text-2xl text-brass-light">{r.n}</span>
+                <span>
+                  <span className="block font-semibold">{r.title}</span>
+                  <span className="mt-0.5 block text-sm leading-relaxed text-green-muted">{r.body}</span>
+                </span>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
+        <p className="relative font-mono text-xs text-green-muted">WARDEN · ESTD 2026 · ABUJA</p>
+      </aside>
 
-        <p className="relative z-10 text-xs text-white/35">Operations &amp; Control Platform</p>
-      </div>
-
-      {/* Sign-in panel */}
-      <div className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-sm">
-          <div className="flex flex-col items-center mb-8 lg:hidden">
-            <Logo withWordmark={false} size="lg" />
-            <p className="mt-3 font-semibold tracking-wide text-slate-900">WARDEN</p>
-            <p className="text-xs text-slate-500 mt-0.5">Operations &amp; Control Platform</p>
+      <main className="flex items-center justify-center px-5 py-10 sm:px-10">
+        <div className="w-full max-w-md">
+          <div className="mb-10 lg:hidden">
+            <Logo />
           </div>
+
+          <p className="label text-brass">Form W-1 · Sign in</p>
+          <h2 className="mt-2 font-serif text-4xl font-semibold">Enter the registry</h2>
+          <p className="mt-2 text-muted">Sign in with your account, or explore with one of the demo roles below.</p>
 
           <form
-            onSubmit={handleSubmit}
-            className="bg-white border border-[var(--color-border)] rounded-[10px] p-8 space-y-5"
+            onSubmit={(e) => {
+              e.preventDefault()
+              doLogin(email, password)
+            }}
+            className="mt-8 space-y-6"
           >
-            <div>
-              <h1 className="text-lg font-semibold text-slate-900 mb-1">Sign in</h1>
-              <p className="text-sm text-slate-500">Access the operations platform.</p>
-            </div>
-
-            {error && (
-              <p className="text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] rounded-[6px] px-3 py-2">
-                {error}
-              </p>
-            )}
-
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1.5" htmlFor="email">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-[6px] bg-white border border-[var(--color-border)] px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-slate-400"
-                placeholder="you@company.com"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1.5" htmlFor="password">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-[6px] bg-white border border-[var(--color-border)] px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-slate-400"
-                placeholder="••••••••"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 bg-[var(--color-navy)] hover:bg-[var(--color-midnight)] disabled:opacity-60 text-white text-sm font-medium py-2.5 rounded-[6px] transition-colors"
-            >
-              {loading && <LoaderCircle size={15} className="animate-spin" />}
+            {error && <Notice>{error}</Notice>}
+            <Field number="1" label="Email" type="email" required autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Field number="2" label="Password" type="password" required autoComplete="current-password" placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Button type="submit" size="lg" className="w-full" loading={loading}>
               Sign in
-            </button>
+            </Button>
           </form>
 
-          <div className="mt-6">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-3 text-center">
-              Or explore instantly as
-            </p>
-            <div className="space-y-2">
+          <div className="mt-10">
+            <p className="label mb-3 text-muted">Or enter as a demo officer</p>
+            <ul className="space-y-2">
               {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleDemoLogin(acc.email)}
-                  className="group w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-[8px] border border-[var(--color-border)] bg-white hover:border-[var(--color-navy)]/30 hover:bg-slate-50 hover:shadow-[0_2px_8px_rgba(15,23,42,0.08)] hover:-translate-y-px disabled:opacity-60 disabled:hover:translate-y-0 text-left transition-all duration-150"
-                >
-                  <span>
-                    <span className="block text-sm font-medium text-slate-900">{acc.role}</span>
-                    <span className="block text-xs text-slate-500">{acc.detail}</span>
-                  </span>
-                  <ArrowRight
-                    size={15}
-                    className="text-slate-300 group-hover:text-slate-500 group-hover:translate-x-0.5 transition-all shrink-0"
-                  />
-                </button>
+                <li key={acc.email}>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleDemoLogin(acc.email)}
+                    className="group flex w-full items-center gap-4 rounded-md border border-line bg-bond px-4 py-3 text-left transition hover:-translate-y-px hover:border-green hover:shadow-sheet disabled:opacity-60"
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-green font-serif text-sm font-bold text-green">{acc.role[0]}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">
+                        {acc.title} <span className="font-normal text-muted">· {acc.role}</span>
+                      </span>
+                      <span className="block truncate text-sm text-muted">{acc.detail}</span>
+                    </span>
+                    <ArrowRight className="size-4 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-green" aria-hidden />
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         </div>
-      </div>
+      </main>
     </div>
-  );
+  )
 }

@@ -1,144 +1,79 @@
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, LoaderCircle } from "lucide-react";
-import Card from "../components/Card";
-import PageHeader from "../components/PageHeader";
-import { createRequest } from "../api/requests";
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import Seal from '../components/brand/Seal'
+import Button from '../components/ui/Button'
+import Field from '../components/ui/Field'
+import Notice from '../components/ui/Notice'
+import { useAuth } from '../context/useAuth'
+import { apiMessage } from '../lib/format'
+import { createRequest } from '../api/requests'
 
-const DEPARTMENTS = ["Engineering", "Finance", "Design", "Marketing", "Operations"];
-
-const FIELD_CLASS =
-  "w-full rounded-[6px] bg-white border border-[var(--color-border)] px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-slate-400";
+const DEPARTMENTS = ['Engineering', 'Finance', 'Design', 'Marketing', 'Operations']
 
 export default function NewRequest() {
-  const navigate = useNavigate();
-  const [form, setForm] = useState({ title: "", item: "", amount: "", department: DEPARTMENTS[0], reason: "" });
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-
-  function update(field) {
-    return (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
-  }
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const [form, setForm] = useState({ title: '', item: '', amount: '', department: DEPARTMENTS[0], reason: '' })
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }))
 
   async function handleSubmit(e) {
-    e.preventDefault();
-    setError("");
-    setSubmitting(true);
+    e.preventDefault()
+    setError('')
+    setSubmitting(true)
     try {
-      const request = await createRequest(form);
-      navigate(`/requests/${request.id}`);
+      const request = await createRequest(form)
+      navigate(`/requests/${request.id}`)
     } catch (err) {
-      setError(err.response?.data?.message || "Couldn't submit this request.");
+      setError(apiMessage(err, 'Couldn’t file this request.'))
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
   }
 
   return (
-    <div className="max-w-xl">
-      <Link to="/requests" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 mb-6">
-        <ArrowLeft size={14} /> Back to requests
+    <div className="mx-auto max-w-2xl">
+      <Link to="/requests" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+        <ArrowLeft className="size-4" aria-hidden /> Back to the register
       </Link>
 
-      <PageHeader title="New Request" subtitle="Submit a request for approval." />
-
-      <Card padded>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {error && (
-            <p className="text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] rounded-[6px] px-3 py-2">
-              {error}
-            </p>
-          )}
-
+      <form onSubmit={handleSubmit} className="rounded-md border border-line bg-bond shadow-sheet">
+        <header className="flex items-center gap-4 border-b-2 border-ink px-6 py-6 sm:px-10">
+          <Seal className="size-14 shrink-0" />
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1.5" htmlFor="title">
-              Title
-            </label>
-            <input
-              id="title"
-              required
-              value={form.title}
-              onChange={update("title")}
-              placeholder="e.g. Laptop Procurement"
-              className={FIELD_CLASS}
-            />
+            <p className="label text-brass">Form W-2</p>
+            <h1 className="font-serif text-3xl font-semibold">Request for approval</h1>
+            <p className="text-sm text-muted">Complete every line. A checking officer will decide it.</p>
           </div>
+        </header>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1.5" htmlFor="item">
-              Item
-            </label>
-            <input
-              id="item"
-              required
-              value={form.item}
-              onChange={update("item")}
-              placeholder="What exactly are you requesting?"
-              className={FIELD_CLASS}
-            />
+        <div className="space-y-7 px-6 py-8 sm:px-10">
+          {error && <Notice>{error}</Notice>}
+          <Field number="1" label="Subject" required placeholder="e.g. Laptop procurement" value={form.title} onChange={update('title')} />
+          <Field number="2" label="Item" required placeholder="What exactly are you requesting?" value={form.item} onChange={update('item')} />
+          <div className="grid gap-7 sm:grid-cols-2">
+            <Field number="3" label="Amount" optional placeholder="₦0" value={form.amount} onChange={update('amount')} />
+            <Field number="4" label="Department" as="select" options={DEPARTMENTS} value={form.department} onChange={update('department')} />
           </div>
+          <Field number="5" label="Reason" as="textarea" required placeholder="Why is this needed?" value={form.reason} onChange={update('reason')} />
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1.5" htmlFor="amount">
-                Amount <span className="text-slate-400 font-normal">(optional)</span>
-              </label>
-              <input
-                id="amount"
-                value={form.amount}
-                onChange={update("amount")}
-                placeholder="₦0"
-                className={FIELD_CLASS}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1.5" htmlFor="department">
-                Department
-              </label>
-              <select id="department" value={form.department} onChange={update("department")} className={FIELD_CLASS}>
-                {DEPARTMENTS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="border-t border-dashed border-line pt-6">
+            <p className="label text-muted">Filed by</p>
+            <p className="mt-2 font-serif text-xl text-green italic">{user?.name}</p>
           </div>
+        </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1.5" htmlFor="reason">
-              Reason
-            </label>
-            <textarea
-              id="reason"
-              required
-              rows={3}
-              value={form.reason}
-              onChange={update("reason")}
-              placeholder="Why is this needed?"
-              className={FIELD_CLASS}
-            />
-          </div>
-
-          <div className="flex justify-end gap-3 pt-2">
-            <Link
-              to="/requests"
-              className="px-4 py-2 rounded-[6px] border border-[var(--color-border)] text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Cancel
-            </Link>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-[var(--color-navy)] text-sm font-medium text-white hover:bg-[var(--color-midnight)] disabled:opacity-60"
-            >
-              {submitting && <LoaderCircle size={14} className="animate-spin" />}
-              Submit Request
-            </button>
-          </div>
-        </form>
-      </Card>
+        <footer className="flex flex-col-reverse gap-2 border-t border-line bg-board/60 px-6 py-4 sm:flex-row sm:justify-end sm:px-10">
+          <Button as={Link} to="/requests" variant="secondary">
+            Cancel
+          </Button>
+          <Button type="submit" loading={submitting}>
+            File request
+          </Button>
+        </footer>
+      </form>
     </div>
-  );
+  )
 }

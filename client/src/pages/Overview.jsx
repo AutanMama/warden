@@ -1,244 +1,153 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
-import { useAuth } from "../context/AuthContext";
-import Card from "../components/Card";
-import StatusBadge from "../components/StatusBadge";
-import { TableSkeleton } from "../components/Skeleton";
-import { can } from "../lib/permissions";
-import { listRequests } from "../api/requests";
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import Register from '../components/registry/Register'
+import Sheet, { SheetHeader } from '../components/ui/Sheet'
+import Notice from '../components/ui/Notice'
+import { RegisterSkeleton } from '../components/ui/Skeleton'
+import { useAuth } from '../context/useAuth'
+import { can } from '../lib/permissions'
+import { firstName, greeting, ROLE_TITLE } from '../lib/format'
+import { listRequests } from '../api/requests'
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+// Chart colours mirror the brand tokens in styles/index.css (Recharts needs literal values).
+const GREEN = '#1c4635'
+const LINE = '#d6dbd3'
+const MUTED = '#585f59'
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
 
-function buildActivitySeries(rows) {
-  const counts = Object.fromEntries(WEEKDAYS.map((d) => [d, 0]));
+function byWeekday(rows) {
+  const counts = Object.fromEntries(WEEKDAYS.map((d) => [d, 0]))
   rows.forEach((r) => {
-    const day = new Date(r.submittedAt).toLocaleDateString("en-GB", { weekday: "short" });
-    if (day in counts) counts[day] += 1;
-  });
-  return WEEKDAYS.map((day) => ({ day, count: counts[day] }));
+    const day = new Date(r.submittedAt).toLocaleDateString('en-GB', { weekday: 'short' })
+    if (day in counts) counts[day] += 1
+  })
+  return WEEKDAYS.map((day) => ({ day, count: counts[day] }))
 }
 
-function buildDepartmentSeries(rows) {
+function byDepartment(rows) {
   return Object.values(
     rows.reduce((acc, r) => {
-      acc[r.department] = acc[r.department] || { department: r.department, count: 0 };
-      acc[r.department].count += 1;
-      return acc;
-    }, {})
-  );
+      acc[r.department] = acc[r.department] || { department: r.department, count: 0 }
+      acc[r.department].count += 1
+      return acc
+    }, {}),
+  )
 }
 
-function RequestsTable({ rows, emptyLabel }) {
-  if (rows.length === 0) {
-    return <p className="px-4 py-10 text-center text-sm text-slate-500">{emptyLabel}</p>;
-  }
+const TODAY = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
+function Tally({ label, value, tone }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-100">
-            <th className="px-4 py-2.5 font-semibold">Request</th>
-            <th className="px-4 py-2.5 font-semibold">Maker</th>
-            <th className="px-4 py-2.5 font-semibold">Status</th>
-            <th className="px-4 py-2.5 font-semibold">Date</th>
-            <th className="px-4 py-2.5 font-semibold"></th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id} className="group border-b border-slate-100 last:border-0 hover:bg-slate-50">
-              <td className="px-4 py-2.5">
-                <Link to={`/requests/${r.id}`} className="text-slate-900 font-medium hover:text-[var(--color-navy)]">
-                  {r.title}
-                </Link>
-                <p className="text-xs text-slate-500 font-mono">{r.id.slice(0, 8)}</p>
-              </td>
-              <td className="px-4 py-2.5 text-slate-600">{r.maker.name}</td>
-              <td className="px-4 py-2.5">
-                <StatusBadge status={r.status} />
-              </td>
-              <td className="px-4 py-2.5 text-slate-500">
-                {new Date(r.submittedAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
-              </td>
-              <td className="px-4 py-2.5 text-right">
-                <Link
-                  to={`/requests/${r.id}`}
-                  className="text-xs font-medium text-[var(--color-navy)] opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  View request →
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="px-5 py-4">
+      <p className="label text-muted">{label}</p>
+      <p className={`mt-1 font-mono text-4xl font-bold ${tone}`}>{value}</p>
     </div>
-  );
+  )
 }
-
-const TODAY = new Date().toLocaleDateString("en-GB", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
 
 export default function Overview() {
-  const { user } = useAuth();
-  const isApprover = can(user?.role, "approve_request");
-  const isAdmin = can(user?.role, "manage_users");
-
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { user } = useAuth()
+  const isApprover = can(user?.role, 'approve_request')
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     listRequests()
       .then(setRows)
-      .catch(() => setError("Couldn't load requests."))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(() => setError('Couldn’t load requests.'))
+      .finally(() => setLoading(false))
+  }, [])
 
-  const counts = {
-    pending: rows.filter((r) => r.status === "pending").length,
-    approved: rows.filter((r) => r.status === "approved").length,
-    rejected: rows.filter((r) => r.status === "rejected").length,
-  };
-
-  const activitySeries = buildActivitySeries(rows);
-  const departmentSeries = buildDepartmentSeries(rows);
+  const count = (status) => rows.filter((r) => r.status === status).length
+  const pending = count('pending')
+  const dash = (n) => (loading ? '—' : String(n).padStart(2, '0'))
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-5 pb-4 border-b border-slate-200">
-        <p className="text-sm text-slate-500">{TODAY}</p>
-        <div className="flex items-center gap-1.5 text-sm text-slate-500">
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-success)]" />
-          All systems operational
+      <div className="mb-6 flex flex-col gap-1 border-b-2 border-ink pb-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="label text-brass">The docket · {TODAY}</p>
+          <h1 className="mt-1 font-serif text-3xl font-semibold tracking-tight md:text-4xl">
+            {greeting()}, {firstName(user?.name)}.
+          </h1>
         </div>
+        <p className="text-sm text-muted">Signed in as {ROLE_TITLE[user?.role]?.toLowerCase()}</p>
       </div>
 
-      {error && (
-        <p className="text-sm text-[var(--color-danger)] bg-[var(--color-danger-bg)] rounded-[6px] px-3 py-2 mb-5">
-          {error}
-        </p>
-      )}
+      {error && <Notice className="mb-5">{error}</Notice>}
 
-      {/* Decision-first: one primary queue card + compact supporting metrics — each number appears once. */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+      <div className="mb-6 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <Link
-          to={isApprover ? "/approvals" : "/requests"}
-          className="sm:col-span-2 group flex items-center justify-between gap-4 rounded-[8px] px-5 py-4 text-white bg-[var(--color-navy)] hover:bg-[var(--color-midnight)] transition-colors"
+          to={isApprover ? '/approvals' : '/requests'}
+          className="group relative flex items-center justify-between gap-6 overflow-hidden rounded-md bg-green px-6 py-6 text-bond shadow-sheet transition-colors hover:bg-green-hover"
         >
-          <div className="flex items-center gap-4">
-            <p className="text-3xl font-semibold leading-none">
-              {loading ? "—" : String(counts.pending).padStart(2, "0")}
-            </p>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-white/60">
-                {isApprover ? "Pending Approvals" : "My Pending Requests"}
-              </p>
-              <p className="text-xs text-white/60 mt-0.5">
-                {isApprover ? "Requests requiring your attention" : "Awaiting a checker's decision"}
-              </p>
-            </div>
+          <div>
+            <p className="label text-brass-light">{isApprover ? 'Awaiting your decision' : 'Your filings awaiting a checker'}</p>
+            <p className="mt-2 font-mono text-6xl font-bold">{dash(pending)}</p>
+            <p className="mt-1 text-sm text-green-muted">{isApprover ? 'Requests on the desk for a checker' : 'A checking officer will decide these'}</p>
           </div>
-          <div className="flex items-center gap-1.5 text-sm font-medium shrink-0">
-            {isApprover ? "Review" : "View"}
-            <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
-          </div>
+          <span className="flex items-center gap-2 rounded-[4px] border border-white/25 px-4 py-2 text-sm font-semibold transition-colors group-hover:border-brass-light group-hover:text-brass-light">
+            {isApprover ? 'Review' : 'View'} <ArrowRight className="size-4" aria-hidden />
+          </span>
         </Link>
 
-        <Card padded className="!py-3 flex items-center justify-between gap-4">
-          <div>
-            <p className="text-xs text-slate-500">Approved</p>
-            <p className="text-lg font-semibold text-[var(--color-success)]">{loading ? "—" : counts.approved}</p>
-          </div>
-          <div className="w-px h-8 bg-slate-100" />
-          <div>
-            <p className="text-xs text-slate-500">Rejected</p>
-            <p className="text-lg font-semibold text-[var(--color-danger)]">{loading ? "—" : counts.rejected}</p>
-          </div>
-          {isAdmin && (
-            <>
-              <div className="w-px h-8 bg-slate-100" />
-              <div>
-                <p className="text-xs text-slate-500">Team</p>
-                <p className="text-lg font-semibold text-slate-900">3</p>
-              </div>
-            </>
-          )}
-        </Card>
+        <Sheet className="grid grid-cols-2 divide-x divide-line">
+          <Tally label="Approved" value={dash(count('approved'))} tone="text-approved" />
+          <Tally label="Rejected" value={dash(count('rejected'))} tone="text-rejected" />
+        </Sheet>
       </div>
 
-      {/* Two distinct cuts of the data — activity over time, and by department — nothing restated. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
-        <Card padded>
-          <h2 className="text-[15px] font-semibold text-slate-900 mb-0.5">Request Activity</h2>
-          <p className="text-xs text-slate-500 mb-3">Requests submitted this week</p>
-          <ResponsiveContainer width="100%" height={160}>
-            <AreaChart data={activitySeries} margin={{ left: -20 }}>
-              <defs>
-                <linearGradient id="activityFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#172033" stopOpacity={0.18} />
-                  <stop offset="100%" stopColor="#172033" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} stroke="#f1f5f9" />
-              <XAxis dataKey="day" tick={{ fontSize: 12, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
-              <Tooltip cursor={{ stroke: "#e2e8f0" }} />
-              <Area type="monotone" dataKey="count" stroke="#172033" strokeWidth={2} fill="url(#activityFill)" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </Card>
-
-        <Card padded>
-          <h2 className="text-[15px] font-semibold text-slate-900 mb-0.5">By Department</h2>
-          <p className="text-xs text-slate-500 mb-3">Where requests are coming from</p>
-          <ResponsiveContainer width="100%" height={160}>
-            <BarChart data={departmentSeries} margin={{ left: -20 }}>
-              <CartesianGrid vertical={false} stroke="#f1f5f9" />
-              <XAxis dataKey="department" tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
-              <Tooltip cursor={{ fill: "#f8fafc" }} />
-              <Bar dataKey="count" fill="#172033" radius={[4, 4, 0, 0]} maxBarSize={36} />
-            </BarChart>
-          </ResponsiveContainer>
-        </Card>
+      <div className="mb-6 grid gap-4 md:grid-cols-2">
+        <Sheet>
+          <SheetHeader title="Filings this week" note="By weekday" />
+          <div className="px-3 pt-4 pb-2">
+            <ResponsiveContainer width="100%" height={170}>
+              <AreaChart data={byWeekday(rows)} margin={{ left: -20, right: 8 }}>
+                <defs>
+                  <linearGradient id="filings" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={GREEN} stopOpacity={0.22} />
+                    <stop offset="100%" stopColor={GREEN} stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke={LINE} strokeDasharray="3 4" />
+                <XAxis dataKey="day" tick={{ fontSize: 12, fill: MUTED }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: MUTED }} axisLine={false} tickLine={false} />
+                <Tooltip cursor={{ stroke: LINE }} />
+                <Area type="monotone" dataKey="count" name="Filings" stroke={GREEN} strokeWidth={2} fill="url(#filings)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </Sheet>
+        <Sheet>
+          <SheetHeader title="By department" note="Where filings come from" />
+          <div className="px-3 pt-4 pb-2">
+            <ResponsiveContainer width="100%" height={170}>
+              <BarChart data={byDepartment(rows)} margin={{ left: -20, right: 8 }}>
+                <CartesianGrid vertical={false} stroke={LINE} strokeDasharray="3 4" />
+                <XAxis dataKey="department" tick={{ fontSize: 11, fill: MUTED }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: MUTED }} axisLine={false} tickLine={false} />
+                <Tooltip cursor={{ fill: '#eceee8' }} />
+                <Bar dataKey="count" name="Filings" fill={GREEN} radius={[2, 2, 0, 0]} maxBarSize={34} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Sheet>
       </div>
 
-      <Card>
-        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-slate-900">
-            {isApprover ? "Recent Requests" : "My Recent Requests"}
-          </h2>
-          <Link to="/requests" className="text-xs font-medium text-[var(--color-navy)] hover:underline">
-            View all
-          </Link>
-        </div>
-        {loading ? (
-          <TableSkeleton rows={4} />
-        ) : (
-          <RequestsTable
-            rows={rows.slice(0, 6)}
-            emptyLabel={isApprover ? "No requests yet." : "You haven't submitted any requests yet."}
-          />
-        )}
-      </Card>
+      <Sheet>
+        <SheetHeader
+          title={isApprover ? 'Latest filings' : 'Your latest filings'}
+          action={
+            <Link to="/requests" className="text-sm font-semibold text-green hover:underline">
+              Full register
+            </Link>
+          }
+        />
+        {loading ? <RegisterSkeleton rows={4} /> : <Register rows={rows.slice(0, 6)} columns={['subject', 'maker', 'filed', 'status']} emptyLabel={isApprover ? 'Nothing has been filed yet.' : 'You haven’t filed anything yet.'} />}
+      </Sheet>
     </div>
-  );
+  )
 }
