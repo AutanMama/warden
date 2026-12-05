@@ -60,6 +60,7 @@ The Vite dev server proxies `/api` to `http://localhost:4000`.
 - Maker/checker approval workflow: `POST /api/requests`, `/:id/approve`, `/:id/reject` — a request's own maker gets a 403 if they try to decide it themselves.
 - Every create/approve/reject action is written to an audit log; `GET /api/requests/:id/history` powers the per-request audit timeline in the UI.
 - Frontend fully wired to this real API (Overview, Requests, Approvals, Request Detail, Users, Audit Log) — no more mock data for any of it.
+- The audit ledger can be searched by officer, action or reference, filtered to filings, decisions or account changes, and exported to CSV for an auditor. Entry numbers stay fixed when filtered, and cells that would run as spreadsheet formulas are escaped in the export.
 - A real "New Request" form (`/requests/new`) — any role can submit a request end to end through the UI, not just via curl.
 - Admin UI for role management — inline role selector on the Users page, backed by `PATCH /api/users/:id/role`, audited, and blocked from self-modification (can't demote/promote yourself).
 - Disable/enable user accounts — `PATCH /api/users/:id/status`, blocked at login (423) and kicked out immediately if already signed in, audited, self-disable blocked.

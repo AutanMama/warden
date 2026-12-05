@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Download, Search, X } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader'
 import { RegisterSkeleton } from '../components/ui/Skeleton'
 import { StatusMark } from '../components/brand/Stamp'
 import { listAuditLog } from '../api/requests'
+import { downloadCsv } from '../lib/csv'
+import Button from '../components/ui/Button'
 
 const ACTION_LABEL = {
   CREATED_REQUEST: 'Filed a request',
@@ -13,6 +15,14 @@ const ACTION_LABEL = {
   DISABLED_USER: 'Disabled an account',
   ENABLED_USER: 'Enabled an account',
 }
+
+// Filter chips: each groups the actions an auditor usually asks about together.
+const KINDS = [
+  { id: 'all', label: 'All entries', actions: null },
+  { id: 'filings', label: 'Filings', actions: ['CREATED_REQUEST'] },
+  { id: 'decisions', label: 'Decisions', actions: ['APPROVED_REQUEST', 'REJECTED_REQUEST'] },
+  { id: 'accounts', label: 'Accounts', actions: ['UPDATE_USER_ROLE', 'DISABLED_USER', 'ENABLED_USER'] },
+]
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const displayResource = (r) => (UUID_RE.test(r) ? r.slice(0, 8).toUpperCase() : r)
@@ -82,18 +92,82 @@ export default function AuditLog() {
       .finally(() => setLoading(false))
   }, [])
 
+  const [query, setQuery] = useState('')
+  const [kind, setKind] = useState('all')
+
+  // Entry numbers come from the full ledger, so No.014 stays No.014 whatever is filtered.
+  const numbered = useMemo(() => events.map((e, i) => ({ ...e, serial: events.length - i })), [events])
   const total = events.length
-  const days = events.reduce((acc, e, i) => {
+
+  const shown = useMemo(() => {
+    const actions = KINDS.find((k) => k.id === kind).actions
+    const q = query.trim().toLowerCase()
+    return numbered.filter((e) => {
+      if (actions && !actions.includes(e.action)) return false
+      if (!q) return true
+      return [e.user, ACTION_LABEL[e.action] || e.action, displayResource(e.resource), e.resource, e.before, e.after, e.date]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    })
+  }, [numbered, kind, query])
+
+  const days = shown.reduce((acc, e) => {
     const last = acc[acc.length - 1]
-    const entry = { ...e, serial: total - i }
-    if (last && last.date === e.date) last.entries.push(entry)
-    else acc.push({ date: e.date, entries: [entry] })
+    if (last && last.date === e.date) last.entries.push(e)
+    else acc.push({ date: e.date, entries: [e] })
     return acc
   }, [])
 
+  const filtered = kind !== 'all' || query.trim() !== ''
+
+  function exportCsv() {
+    const today = new Date().toISOString().slice(0, 10)
+    downloadCsv(
+      `warden-audit-ledger-${today}.csv`,
+      ['No.', 'Date', 'Time', 'Officer', 'Action', 'Resource', 'Before', 'After', 'Result', 'Event ID'],
+      shown.map((e) => [String(e.serial).padStart(3, '0'), e.date, e.time, e.user, ACTION_LABEL[e.action] || e.action, e.resource, e.before, e.after, e.result, e.id]),
+    )
+  }
+
   return (
     <div>
-      <PageHeader section="§4 · Audit ledger" title="The ledger" subtitle="Every sensitive action, recorded with who did it and what changed. Entries can’t be edited." />
+      <PageHeader
+        section="§4 · Audit ledger"
+        title="The ledger"
+        subtitle="Every sensitive action, recorded with who did it and what changed. Entries can’t be edited."
+        action={
+          <Button variant="secondary" onClick={exportCsv} disabled={loading || shown.length === 0}>
+            <Download className="size-4" aria-hidden /> Export CSV
+          </Button>
+        }
+      />
+
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by kind of entry">
+          {KINDS.map((k) => (
+            <button
+              key={k.id}
+              type="button"
+              aria-pressed={kind === k.id}
+              onClick={() => setKind(k.id)}
+              className={`h-9 rounded-[4px] border px-3 text-sm font-medium transition-colors ${kind === k.id ? 'border-green bg-green text-bond' : 'border-line bg-bond text-muted hover:border-ink/30 hover:text-ink'}`}
+            >
+              {k.label}
+            </button>
+          ))}
+        </div>
+        <label className="relative block md:w-72">
+          <span className="sr-only">Search the ledger</span>
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Officer, action or reference"
+            className="h-9 w-full rounded-[4px] border border-line bg-bond pr-3 pl-9 text-sm text-ink placeholder:text-muted/70 focus:border-green focus:outline-none"
+          />
+        </label>
+      </div>
 
       <div className="overflow-hidden rounded-md border border-line bg-bond shadow-sheet">
         <div className="h-2 bg-green" aria-hidden />
@@ -103,6 +177,8 @@ export default function AuditLog() {
           <p className="px-5 py-12 text-center text-rejected">{error}</p>
         ) : total === 0 ? (
           <p className="px-5 py-12 text-center font-serif text-muted italic">The ledger is empty.</p>
+        ) : shown.length === 0 ? (
+          <p className="px-5 py-12 text-center font-serif text-muted italic">No entries match. Try another word or show all entries.</p>
         ) : (
           days.map((day) => (
             <section key={day.date}>
@@ -135,6 +211,12 @@ export default function AuditLog() {
           ))
         )}
       </div>
+
+      {!loading && !error && filtered && shown.length > 0 && (
+        <p className="mt-3 text-sm text-muted">
+          Showing {shown.length} of {total} entries. Export includes only these.
+        </p>
+      )}
 
       {selected && <EntryDrawer event={selected} serial={String(selected.serial).padStart(3, '0')} onClose={() => setSelected(null)} />}
     </div>
